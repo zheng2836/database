@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据库 API 管理面板</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; padding: 20px; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        h1 { color: #333; margin-bottom: 20px; }
+        .panel { background: white; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .panel h2 { color: #555; margin-bottom: 15px; font-size: 18px; }
+        button { background: #007bff; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; margin-right: 10px; margin-bottom: 10px; }
+        button:hover { background: #0056b3; }
+        button.danger { background: #dc3545; }
+        button.danger:hover { background: #c82333; }
+        button.success { background: #28a745; }
+        button.success:hover { background: #218838; }
+        input, select { padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; margin-right: 10px; margin-bottom: 10px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background: #f8f9fa; font-weight: 600; }
+        tr:hover { background: #f8f9fa; }
+        .table-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 15px; }
+        .table-card { background: #f8f9fa; padding: 15px; border-radius: 6px; border: 1px solid #e9ecef; }
+        .table-card h3 { color: #007bff; margin-bottom: 10px; }
+        .table-card p { color: #666; font-size: 14px; margin-bottom: 5px; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; }
+        .modal.show { display: flex; align-items: center; justify-content: center; }
+        .modal-content { background: white; padding: 30px; border-radius: 8px; max-width: 600px; width: 90%; max-height: 80vh; overflow-y: auto; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: 500; }
+        .form-group input, .form-group select { width: 100%; }
+        .column-builder { border: 1px solid #ddd; padding: 15px; border-radius: 4px; margin-bottom: 15px; }
+        .column-item { display: flex; gap: 10px; margin-bottom: 10px; align-items: center; }
+        .column-item input { flex: 1; }
+        .pagination { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 20px; }
+        .pagination button:disabled { background: #ccc; cursor: not-allowed; }
+        .alert { padding: 12px 20px; border-radius: 4px; margin-bottom: 15px; }
+        .alert-success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .alert-error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🗄️ 数据库 API 管理面板</h1>
+        <div id="alertBox"></div>
+        <div class="panel"><h2>📋 创建新表</h2><button onclick="showCreateTableModal()">+ 创建表</button></div>
+        <div class="panel"><h2>📊 所有表</h2><div id="tableList" class="table-list"></div></div>
+        <div class="panel hidden" id="dataPanel">
+            <h2 id="currentTableName"></h2>
+            <div style="margin-bottom: 15px;">
+                <button onclick="showAddRowModal()">+ 添加行</button>
+                <button onclick="showAddColumnModal()">+ 添加列</button>
+                <button onclick="closeDataPanel()" class="danger">关闭</button>
+            </div>
+            <div id="filterContainer" style="margin-bottom: 15px;"></div>
+            <div style="overflow-x: auto;"><table id="dataTable"><thead></thead><tbody></tbody></table></div>
+            <div class="pagination" id="pagination"></div>
+        </div>
+    </div>
+    <div class="modal" id="createTableModal">
+        <div class="modal-content">
+            <h2>创建新表</h2>
+            <div class="form-group"><label>表名</label><input type="text" id="newTableName" placeholder="请输入表名"></div>
+            <div class="form-group"><label>描述</label><input type="text" id="newTableDesc" placeholder="可选描述"></div>
+            <div class="form-group">
+                <label>字段定义</label>
+                <div class="column-builder" id="columnBuilder">
+                    <div class="column-item">
+                        <input type="text" placeholder="字段名" class="col-name">
+                        <select class="col-type"><option value="TEXT">TEXT</option><option value="INTEGER">INTEGER</option><option value="REAL">REAL</option><option value="BLOB">BLOB</option></select>
+                        <label><input type="checkbox" class="col-primary"> 主键</label>
+                        <button onclick="removeColumn(this)" class="danger">×</button>
+                    </div>
+                </div>
+                <button onclick="addColumnField()" class="success">+ 添加字段</button>
+            </div>
+            <div style="margin-top: 20px;"><button onclick="createTable()" class="success">创建</button><button onclick="closeModal('createTableModal')">取消</button></div>
+        </div>
+    </div>
+    <div class="modal" id="addRowModal">
+        <div class="modal-content">
+            <h2>添加数据行</h2>
+            <div id="addRowForm"></div>
+            <div style="margin-top: 20px;"><button onclick="submitAddRow()" class="success">添加</button><button onclick="closeModal('addRowModal')">取消</button></div>
+        </div>
+    </div>
+    <div class="modal" id="addColumnModal">
+        <div class="modal-content">
+            <h2>添加字段</h2>
+            <div class="form-group"><label>字段名</label><input type="text" id="newColumnName" placeholder="请输入字段名"></div>
+            <div class="form-group"><label>字段类型</label><select id="newColumnType"><option value="TEXT">TEXT</option><option value="INTEGER">INTEGER</option><option value="REAL">REAL</option><option value="BLOB">BLOB</option></select></div>
+            <div class="form-group"><label><input type="checkbox" id="newColumnNullable" checked> 允许空值</label></div>
+            <div style="margin-top: 20px;"><button onclick="submitAddColumn()" class="success">添加</button><button onclick="closeModal('addColumnModal')">取消</button></div>
+        </div>
+    </div>
+    <div class="modal" id="editRowModal">
+        <div class="modal-content">
+            <h2>编辑数据行</h2>
+            <div id="editRowForm"></div>
+            <div style="margin-top: 20px;"><button onclick="submitEditRow()" class="success">保存</button><button onclick="closeModal('editRowModal')">取消</button></div>
+        </div>
+    </div>
+    <script>
+        let currentTable = null, currentPage = 1, pageSize = 10, tableColumns = [], editingRowId = null;
+        function showAlert(msg, type='success') { document.getElementById('alertBox').innerHTML = '<div class="alert alert-'+type+'">'+msg+'</div>'; setTimeout(()=>document.getElementById('alertBox').innerHTML='',3000); }
+        async function api(url, method='GET', data=null) { const opt={method,headers:{'Content-Type':'application/json'}}; if(data)opt.body=JSON.stringify(data); return await (await fetch(url,opt)).json(); }
+        async function loadTables() { const r=await api('/api/tables'); const c=document.getElementById('tableList'); if(r.success&&r.tables.length>0){c.innerHTML=r.tables.map(t=>'<div class="table-card"><h3>'+t.table_name+'</h3><p>创建时间：'+new Date(t.created_at).toLocaleString()+'</p>'+(t.description?'<p>描述：'+t.description+'</p>':'')+'<div style="margin-top:10px;"><button onclick="openTable(\''+t.table_name+'\')">管理数据</button><button onclick="deleteTable(\''+t.table_name+'\')" class="danger">删除</button></div></div>').join('');}else{c.innerHTML='<p style="color:#999;">暂无表，请创建一个新表</p>';}}
+        function showCreateTableModal(){document.getElementById('createTableModal').classList.add('show');}
+        function addColumnField(){const b=document.getElementById('columnBuilder');const d=document.createElement('div');d.className='column-item';d.innerHTML='<input type="text" placeholder="字段名" class="col-name"><select class="col-type"><option value="TEXT">TEXT</option><option value="INTEGER">INTEGER</option><option value="REAL">REAL</option><option value="BLOB">BLOB</option></select><label><input type="checkbox" class="col-primary"> 主键</label><button onclick="removeColumn(this)" class="danger">×</button>';b.appendChild(d);}
+        function removeColumn(b){const items=document.querySelectorAll('.column-item');if(items.length>1)b.parentElement.remove();}
+        async function createTable(){const tn=document.getElementById('newTableName').value.trim();const desc=document.getElementById('newTableDesc').value.trim();if(!tn){showAlert('请输入表名','error');return;}const cols=[];document.querySelectorAll('.column-item').forEach(i=>{const n=i.querySelector('.col-name').value.trim();if(n){cols.push({name:n,type:i.querySelector('.col-type').value,primary_key:i.querySelector('.col-primary').checked,nullable:!i.querySelector('.col-primary').checked});}});if(cols.length===0){showAlert('请至少定义一个字段','error');return;}const r=await api('/api/tables','POST',{table_name:tn,columns:cols,description:desc});if(r.success){showAlert('表创建成功');closeModal('createTableModal');document.getElementById('newTableName').value='';document.getElementById('newTableDesc').value='';document.getElementById('columnBuilder').innerHTML='<div class="column-item"><input type="text" placeholder="字段名" class="col-name"><select class="col-type"><option value="TEXT">TEXT</option><option value="INTEGER">INTEGER</option><option value="REAL">REAL</option><option value="BLOB">BLOB</option></select><label><input type="checkbox" class="col-primary"> 主键</label><button onclick="removeColumn(this)" class="danger">×</button></div>';loadTables();}else{showAlert(r.error,'error');}}
+        async function deleteTable(tn){if(!confirm('确定要删除表 "'+tn+'" 吗？'))return;const r=await api('/api/tables/'+tn,'DELETE');if(r.success){showAlert('表已删除');loadTables();}else{showAlert(r.error,'error');}}
+        async function openTable(tn){currentTable=tn;currentPage=1;document.getElementById('dataPanel').classList.remove('hidden');document.getElementById('currentTableName').textContent='📊 表：'+tn;const info=await api('/api/tables/'+tn);if(info.success){tableColumns=info.columns.map(c=>c.column_name);renderFilterInputs(info.columns);loadData();}else{showAlert(info.error,'error');}}
+        function closeDataPanel(){document.getElementById('dataPanel').classList.add('hidden');currentTable=null;}
+        function renderFilterInputs(cols){document.getElementById('filterContainer').innerHTML=cols.map(c=>'<input type="text" id="filter_'+c.column_name+'" placeholder="过滤 '+c.column_name+'" style="width:150px;" onchange="loadData()">').join('')+'<button onclick="loadData()">搜索</button>';}
+        async function loadData(){if(!currentTable)return;const params=new URLSearchParams({page:currentPage,page_size:pageSize});tableColumns.forEach(c=>{const v=document.getElementById('filter_'+c).value.trim();if(v)params.append(c,v);});const r=await api('/api/tables/'+currentTable+'/rows?'+params);if(r.success){renderTable(r.data,tableColumns);renderPagination(r.pagination);}else{showAlert(r.error,'error');}}
+        function renderTable(data,cols){const thead=document.querySelector('#dataTable thead');const tbody=document.querySelector('#dataTable tbody');thead.innerHTML='<tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'<th>操作</th></tr>';if(data.length===0){tbody.innerHTML='<tr><td colspan="'+(cols.length+1)+'" style="text-align:center;color:#999;">暂无数据</td></tr>';return;}tbody.innerHTML=data.map(row=>'<tr>'+cols.map(c=>'<td>'+(row[c]!==null?row[c]:'')+'</td>').join('')+'<td><button onclick="showEditRowModal('+row.rowid+')">编辑</button><button onclick="deleteRow('+row.rowid+')" class="danger">删除</button></td></tr>').join('');}
+        function renderPagination(p){document.getElementById('pagination').innerHTML='<span>第 '+p.page+' / '+p.total_pages+' 页</span><span>共 '+p.total+' 条</span><button onclick="changePage('+(p.page-1)+')" '+(p.page<=1?'disabled':'')+'>上一页</button><button onclick="changePage('+(p.page+1)+')" '+(p.page>=p.total_pages?'disabled':'')+'>下一页</button>';}
+        function changePage(p){currentPage=p;loadData();}
+        function showAddRowModal(){document.getElementById('addRowForm').innerHTML=tableColumns.map(c=>'<div class="form-group"><label>'+c+'</label><input type="text" id="add_'+c+'" data-column="'+c+'"></div>').join('');document.getElementById('addRowModal').classList.add('show');}
+        async function submitAddRow(){const data={};tableColumns.forEach(c=>{const v=document.getElementById('add_'+c).value;if(v)data[c]=v;});const r=await api('/api/tables/'+currentTable+'/rows','POST',data);if(r.success){showAlert('数据添加成功');closeModal('addRowModal');loadData();}else{showAlert(r.error,'error');}}
+        function showAddColumnModal(){document.getElementById('addColumnModal').classList.add('show');}
+        async function submitAddColumn(){const cn=document.getElementById('newColumnName').value.trim();const ct=document.getElementById('newColumnType').value;const nl=document.getElementById('newColumnNullable').checked;if(!cn){showAlert('请输入字段名','error');return;}const r=await api('/api/tables/'+currentTable+'/columns','POST',{column_name:cn,column_type:ct,nullable:nl});if(r.success){showAlert('字段添加成功');closeModal('addColumnModal');document.getElementById('newColumnName').value='';openTable(currentTable);}else{showAlert(r.error,'error');}}
+        async function showEditRowModal(rid){editingRowId=rid;const r=await api('/api/tables/'+currentTable+'/rows?page='+currentPage+'&page_size='+pageSize);const row=r.success?r.data.find(x=>x.rowid===rid):null;if(!row){showAlert('未找到该行数据','error');return;}document.getElementById('editRowForm').innerHTML=tableColumns.map(c=>'<div class="form-group"><label>'+c+'</label><input type="text" id="edit_'+c+'" data-column="'+c+'" value="'+(row[c]!==null?row[c]:'')+'"></div>').join('');document.getElementById('editRowModal').classList.add('show');}
+        async function submitEditRow(){const data={};tableColumns.forEach(c=>{data[c]=document.getElementById('edit_'+c).value;});const r=await api('/api/tables/'+currentTable+'/rows/'+editingRowId,'PUT',data);if(r.success){showAlert('数据更新成功');closeModal('editRowModal');loadData();}else{showAlert(r.error,'error');}}
+        async function deleteRow(rid){if(!confirm('确定要删除该行数据吗？'))return;const r=await api('/api/tables/'+currentTable+'/rows/'+rid,'DELETE');if(r.success){showAlert('数据已删除');loadData();}else{showAlert(r.error,'error');}}
+        function closeModal(id){document.getElementById(id).classList.remove('show');}
+        document.querySelectorAll('.modal').forEach(m=>{m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('show');});});
+        loadTables();
+    </script>
+</body>
+</html>
